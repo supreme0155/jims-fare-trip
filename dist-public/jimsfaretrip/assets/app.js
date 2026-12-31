@@ -320,6 +320,36 @@
     return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&curr=TWD&hl=zh-TW`;
   }
 
+  function toSkyscannerDate(iso) {
+    // 2027-03-19 -> 270319
+    if (!iso || iso.length < 10) return "";
+    return iso.slice(2, 4) + iso.slice(5, 7) + iso.slice(8, 10);
+  }
+
+  function buildSkyscannerUrl(originCode, destCode, departISO, returnISO, monthVal) {
+    const orig = String(originCode || "KHH").toLowerCase();
+    const dest = String(destCode || "").toLowerCase();
+    const common = "adultsv2=1&cabinclass=economy&rtn=1&currency=TWD&locale=zh-TW&market=TW";
+    if (dest && departISO && returnISO) {
+      const d1 = toSkyscannerDate(departISO);
+      const d2 = toSkyscannerDate(returnISO);
+      if (d1 && d2) {
+        return `https://www.skyscanner.com.tw/transport/flights/${orig}/${dest}/${d1}/${d2}/?${common}`;
+      }
+    }
+    if (dest) {
+      if (monthVal && monthVal !== "all") {
+        const now = new Date();
+        const m = Number(monthVal);
+        const y = m < (now.getMonth() + 1) ? now.getFullYear() + 1 : now.getFullYear();
+        const yymm = String(y).slice(2, 4) + String(m).padStart(2, "0");
+        return `https://www.skyscanner.com.tw/transport/flights/${orig}/${dest}/?oym=${yymm}&iym=${yymm}&${common}`;
+      }
+      return `https://www.skyscanner.com.tw/transport/flights/${orig}/${dest}/?${common}`;
+    }
+    return `https://www.skyscanner.com.tw/transport/flights-from/${orig}/?${common}`;
+  }
+
   async function ensureGoogleFlightsData() {
     if (state.gfLoaded) return state.gfDeals;
     state.gfLoaded = true;
@@ -499,22 +529,24 @@
       const otherLabel = otherCarrier === "lcc" ? "廉價航空" : "傳統航空";
       const destCode = state.mode === "city" ? state.destination : "";
       const gfUrl = buildGoogleFlightsDeepLink(state.origin, destCode, state.month);
+      const skyUrl = buildSkyscannerUrl(state.origin, destCode, "", "", state.month);
       const monthLabel = state.month !== "all" ? `${state.month} 月份` : "";
       const routeLabel = state.mode === "city"
         ? `${window.getOrigin(state.origin).city} → ${window.getDestination(state.destination).name}`
         : `${window.getOrigin(state.origin).city}出發`;
       const reasonText = state.lastIsNicheRoute
-        ? `「${routeLabel}」屬於冷門／非定期掃描航線，為提供最準確的班表與價格，建議直接前往 Google Flights 查詢即時真實票價。`
+        ? `「${routeLabel}」屬於冷門／非定期掃描航線，為提供最準確的班表與價格，建議直接前往 Google Flights 或 Skyscanner 查詢即時真實票價。`
         : (state.month !== "all"
-          ? `目前的掃描庫與快取中尚未收錄「${routeLabel}・${monthLabel}」符合條件的來回票價。這不代表沒有航班，建議直接點擊下方按鈕前往 Google Flights 查詢即時真實票價。`
-          : `「${routeLabel}」目前尚無符合條件的來回票價。建議直接前往 Google Flights 查詢真實航班與最新票價，或切換條件試試看。`);
+          ? `目前的掃描庫與快取中尚未收錄「${routeLabel}・${monthLabel}」符合條件的來回票價。這不代表沒有航班，建議直接點擊下方按鈕前往 Google Flights 或 Skyscanner 查詢即時真實票價。`
+          : `「${routeLabel}」目前尚無符合條件的來回票價。建議直接前往 Google Flights 或 Skyscanner 查詢真實航班與最新票價，或切換條件試試看。`);
       els.emptyStateContainer.innerHTML = `
         <div class="empty-state">
           <h3>目前沒有快取到符合條件的組合</h3>
           <p>${escapeHtml(reasonText)}</p>
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
             <a class="btn btn-accent btn-sm" href="${gfUrl}" target="_blank" rel="noopener noreferrer">前往 Google Flights 查${monthLabel || "即時"}真實票價 →</a>
-            ${state.month !== "all" ? `<button type="button" class="btn btn-primary btn-sm" id="btnAllMonthsInline">查看全部月份</button>` : ""}
+            <a class="btn btn-primary btn-sm" href="${skyUrl}" target="_blank" rel="noopener noreferrer">前往 Skyscanner 查${monthLabel || "整月"}票價 →</a>
+            ${state.month !== "all" ? `<button type="button" class="btn btn-outline btn-sm" id="btnAllMonthsInline">查看全部月份</button>` : ""}
             <button type="button" class="btn btn-outline btn-sm" id="btnResetFiltersInline">清除進階篩選</button>
             <button type="button" class="btn btn-outline btn-sm" id="btnSwitchCarrierInline">切換看${otherLabel}</button>
           </div>
@@ -555,6 +587,7 @@
           <div class="deal-avg">平時均價約 ${fmtMoney(best.avgPrice)}</div>
           <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
             ${state.mode === "region" ? `<button type="button" class="btn btn-outline btn-sm" data-focus-city="${best.destination}">查看此城市</button>` : ""}
+            <a class="btn btn-outline btn-sm" href="${buildSkyscannerUrl(best.origin, best.destination, best.departISO, best.returnISO)}" target="_blank" rel="noopener noreferrer">Skyscanner 比價</a>
             <a class="btn btn-accent btn-sm" href="${window.buildSearchUrl(best)}" target="_blank" rel="noopener noreferrer">查即時票價 →</a>
           </div>
         </div>
@@ -590,9 +623,12 @@
               <span class="pill pill-blue">${d.leaveDays === 0 ? "免請假" : `請假 ${d.leaveDays} 天`}</span>
             </div>
           </div>
-          <div style="display:flex; gap:8px; justify-content:space-between; align-items:center;">
+          <div style="display:flex; gap:6px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
             ${state.mode === "region" ? `<button type="button" class="btn btn-outline btn-sm" data-focus-city="${d.destination}">鎖定城市</button>` : `<span style="font-size:0.8rem; color:var(--text-soft);">均價 ${fmtMoney(d.avgPrice)}</span>`}
-            <a class="btn btn-primary btn-sm" href="${window.buildSearchUrl(d)}" target="_blank" rel="noopener noreferrer">查票 →</a>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <a class="btn btn-outline btn-sm" href="${buildSkyscannerUrl(d.origin, d.destination, d.departISO, d.returnISO)}" target="_blank" rel="noopener noreferrer">Skyscanner</a>
+              <a class="btn btn-primary btn-sm" href="${window.buildSearchUrl(d)}" target="_blank" rel="noopener noreferrer">查票 →</a>
+            </div>
           </div>
         </article>`).join("");
     } else {
@@ -617,9 +653,10 @@
         <div>
           <span class="pill pill-orange">低於均價 ${d.discountPct}%</span>
         </div>
-        <div style="display:flex; align-items:center; gap:10px; justify-content:flex-end;">
+        <div style="display:flex; align-items:center; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
           <strong style="font-size:1.18rem; color:var(--accent-text);">${fmtMoney(d.price)}</strong>
           ${state.mode === "region" ? `<button type="button" class="btn btn-outline btn-sm" data-focus-city="${d.destination}">詳情</button>` : ""}
+          <a class="btn btn-outline btn-sm" href="${buildSkyscannerUrl(d.origin, d.destination, d.departISO, d.returnISO)}" target="_blank" rel="noopener noreferrer">Skyscanner</a>
           <a class="btn btn-primary btn-sm" href="${window.buildSearchUrl(d)}" target="_blank" rel="noopener noreferrer">查票</a>
         </div>
       </article>`).join("");
