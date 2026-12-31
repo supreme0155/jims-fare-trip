@@ -19,6 +19,10 @@ on:
         description: "目的地代碼（預設日韓 6 大城市：NRT,KIX,OKA,FUK,ICN,PUS）"
         required: false
         default: "NRT,KIX,OKA,FUK,ICN,PUS"
+      deploy_only:
+        description: "僅部署現有檔案到 Cloudflare（不消耗 SerpApi 額度）"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -37,6 +41,7 @@ jobs:
           python-version: "3.11"
 
       - name: Run SerpApi Google Flights scanner
+        if: ${{ github.event.inputs.deploy_only != 'true' }}
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           SCAN_MONTHS: ${{ github.event.inputs.months || '3' }}
@@ -46,6 +51,7 @@ jobs:
           python scripts/scan_google_flights.py --origins "$SCAN_ORIGINS" --dests "$SCAN_DESTS" --months "$SCAN_MONTHS"
 
       - name: Commit updated deals JSON
+        if: ${{ github.event.inputs.deploy_only != 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
