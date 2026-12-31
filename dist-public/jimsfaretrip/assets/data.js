@@ -1,8 +1,8 @@
-// Jim's fare trip — 航點資料庫、地區旅遊資訊與機票資料層
+// 駿哥的旅遊百寶箱 — 航點資料庫、地區旅遊資訊與機票資料層
 // 備註：目前預設使用內建示範票價資料，可於下方 FARE_CONFIG.apiEndpoint 串接自有後端 API。
 
 window.FARE_CONFIG = {
-  siteName: "Jim's fare trip",
+  siteName: "駿哥的旅遊百寶箱",
   // 已串接 Travelpayouts / Aviasales Data API（Cloudflare Worker 安全代理）
   apiEndpoint: "https://jims-fare-trip-api.shin7143.workers.dev/",
   currencyUpdated: "2026-12-30（參考匯率）"

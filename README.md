@@ -1,4 +1,4 @@
-# Jim's fare trip
+# 駿哥的旅遊百寶箱
 
 全新獨立開發的低價機票雷達與出國規劃工具網站（純靜態 HTML/CSS/Vanilla JS，零依賴、秒開，可直接部署到 Cloudflare Workers Static Assets 或 Cloudflare Pages）。
 
