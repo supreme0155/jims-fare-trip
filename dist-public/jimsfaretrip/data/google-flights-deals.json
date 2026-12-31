@@ -1,9 +1,9 @@
 {
   "source": "google-flights",
-  "updated": "2026-12-31T01:21:03.857876Z",
+  "updated": "2026-12-31T01:23:27.570203Z",
   "scannedRoutes": [],
   "totalQueries": 24,
-  "errors": 24,
+  "errors": 0,
   "totalDeals": 0,
   "deals": []
 }
