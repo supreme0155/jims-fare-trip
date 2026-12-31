@@ -174,7 +174,10 @@ def sample_dates_for_month(year: int, month: int, today: dt.date) -> list[tuple[
     return pairs
 
 
-def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date) -> list[dict]:
+import inspect
+import traceback
+
+def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date, debug: bool = False) -> list[dict]:
     leg_out = _FlightLeg(date=dep.isoformat(), from_airport=origin, to_airport=dest)
     leg_ret = _FlightLeg(date=ret.isoformat(), from_airport=dest, to_airport=origin)
     pax = Passengers(adults=1, children=0, infants_in_seat=0, infants_on_lap=0)
@@ -187,7 +190,11 @@ def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date) -> list
             passengers=pax,
             currency="TWD",
         )
-        res = get_flights(q)
+        sig = inspect.signature(get_flights)
+        kwargs = {}
+        if "data_source" in sig.parameters:
+            kwargs["data_source"] = "js"
+        res = get_flights(q, **kwargs)
     else:
         f = _create_query(
             flight_data=[leg_out, leg_ret],
@@ -198,7 +205,14 @@ def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date) -> list
         )
         res = get_flights(f)
 
-    flights = list(res) if res is not None else []
+    if debug:
+        print(f"  [debug] sig={inspect.signature(get_flights)} | type(res)={type(res)} | attrs={[a for a in dir(res) if not a.startswith('_')][:15]}")
+    if res is None:
+        flights = []
+    elif hasattr(res, "flights") and isinstance(res.flights, list):
+        flights = res.flights
+    else:
+        flights = list(res)
     parsed: list[dict] = []
     seen_carrier_types: set[str] = set()
 
@@ -257,6 +271,7 @@ def main() -> None:
     parser.add_argument("--dests", default=",".join(DEFAULT_DESTS))
     parser.add_argument("--months", type=int, default=6)
     parser.add_argument("--sleep", type=float, default=1.2, help="每次查詢間隔秒數，避免觸發限流")
+    parser.add_argument("--debug", action="store_true", help="印出詳細除錯訊息與 traceback")
     args = parser.parse_args()
 
     origins = [x.strip().upper() for x in args.origins.split(",") if x.strip()]
@@ -283,7 +298,7 @@ def main() -> None:
                 for dep, ret in sample_dates_for_month(y, m, today):
                     total_queries += 1
                     try:
-                        found = fetch_route_date(origin, dest, dep, ret)
+                        found = fetch_route_date(origin, dest, dep, ret, debug=args.debug)
                         all_deals.extend(found)
                         if found:
                             low = min(d["price"] for d in found)
@@ -291,6 +306,8 @@ def main() -> None:
                     except Exception as exc:
                         errors += 1
                         print(f"  ERR {origin}->{dest} {dep}: {exc}")
+                        if args.debug:
+                            traceback.print_exc()
                     time.sleep(args.sleep)
 
     # 依「出發地 + 目的地 + 航空類型」計算均價與低於均價折扣 %

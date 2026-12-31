@@ -10,6 +10,18 @@ on:
         description: "掃描未來幾個月"
         required: false
         default: "6"
+      origins:
+        description: "出發地代碼（逗號分隔，留空用預設）"
+        required: false
+        default: ""
+      dests:
+        description: "目的地代碼（逗號分隔，留空用預設）"
+        required: false
+        default: ""
+      debug:
+        description: "除錯模式（印出詳細 log）"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -35,8 +47,15 @@ jobs:
       - name: Run Google Flights scanner
         env:
           SCAN_MONTHS: ${{ github.event.inputs.months || '6' }}
+          SCAN_ORIGINS: ${{ github.event.inputs.origins || '' }}
+          SCAN_DESTS: ${{ github.event.inputs.dests || '' }}
+          SCAN_DEBUG: ${{ github.event.inputs.debug || 'false' }}
         run: |
-          python scripts/scan_google_flights.py --months "$SCAN_MONTHS"
+          ARGS="--months $SCAN_MONTHS"
+          if [ -n "$SCAN_ORIGINS" ]; then ARGS="$ARGS --origins $SCAN_ORIGINS"; fi
+          if [ -n "$SCAN_DESTS" ]; then ARGS="$ARGS --dests $SCAN_DESTS"; fi
+          if [ "$SCAN_DEBUG" = "true" ]; then ARGS="$ARGS --debug"; fi
+          python scripts/scan_google_flights.py $ARGS
 
       - name: Commit updated deals JSON
         run: |
