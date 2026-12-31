@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jim's fare trip｜低價機票雷達・東南亞＆大陸完整篩選・匯率・預算・行前準備</title>
+  <meta name="description" content="Jim's fare trip：支援台北、高雄、台中、香港出發，內建東南亞＆港澳、中國大陸、日本、韓國、泰國區域級篩選，搭配匯率換算、預算試算、即時天氣與行前清單。" />
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script src="./assets/theme.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">
+        <span class="brand-icon" aria-hidden="true">✈</span>
+        <span>
+          Jim's fare trip
+          <span class="brand-sub">低價機票雷達 &amp; 出國工具箱</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="主導覽">
+        <a href="#deals" class="active">最低價機票</a>
+        <a href="./flights/">熱門航線總覽</a>
+        <a href="#tools">實用工具</a>
+        <a href="#hotels">30 秒找飯店</a>
+        <a href="#fx">匯率換算</a>
+        <a href="#checklist">出發前必看</a>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="切換深淺色主題">🌙 深色</button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-badge">🚀 全新獨立架構・區域篩選升級・無競態錯位</div>
+      <h1>Jim's fare trip 低價機票雷達</h1>
+      <p>
+        一鍵瀏覽<strong>泰國、日本、韓國、東南亞＆港澳、中國大陸</strong>及歐美紐澳低價航線；
+        支援「區域級篩選」、請假天數過濾，並依據所選城市即時同步天氣、匯率、預算試算與行前準備清單。
+      </p>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- 查詢面板 -->
+    <section class="search-panel" aria-label="機票查詢與篩選">
+      <div class="search-grid">
+        <div class="field">
+          <label for="originSelect">出發地</label>
+          <select id="originSelect"></select>
+        </div>
+
+        <div class="field">
+          <label for="destSelect">目的地（下拉可選單一城市，或下方切換整個區域）</label>
+          <select id="destSelect"></select>
+        </div>
+
+        <div class="field">
+          <label>航空類型</label>
+          <div class="segmented" role="group" aria-label="航空類型切換">
+            <button type="button" id="btnLcc" data-carrier="lcc" class="active">廉價航空</button>
+            <button type="button" id="btnFsc" data-carrier="fsc">傳統航空</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 進階篩選（已上移並預設展開，先設條件再按搜尋） -->
+      <div class="advanced-toggle">
+        <button type="button" class="btn btn-outline btn-sm" id="btnToggleAdvanced" aria-expanded="true" aria-controls="advancedPanel">
+          進階篩選：月份・請假天數・排序 ▴
+        </button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-outline btn-sm btn-below-avg" id="btnBelowAvgToggle" aria-pressed="false">🔥 只看低於均價</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSortToggle">排序：價格低到高</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnRefresh">↻ 重新整理</button>
+        </div>
+      </div>
+
+      <div class="advanced-panel" id="advancedPanel">
+        <div>
+          <div class="bar-label"><span>請假天數</span></div>
+          <div class="chip-row" id="leaveFilters">
+            <button type="button" class="chip active" data-leave="all">全部</button>
+            <button type="button" class="chip" data-leave="0">不用請假</button>
+            <button type="button" class="chip" data-leave="1">只請 1 天</button>
+            <button type="button" class="chip" data-leave="2">只請 2 天</button>
+            <button type="button" class="chip" data-leave="weekend">週末出國</button>
+          </div>
+        </div>
+        <div>
+          <div class="bar-label"><span>出發月份</span></div>
+          <div class="chip-row" id="monthFilters"></div>
+        </div>
+      </div>
+
+      <!-- 區域級篩選列（修正原站缺少區域按鈕問題） -->
+      <div class="region-bar">
+        <div class="bar-label">
+          <span>區域篩選（可一次看整區有票航線）</span>
+          <span id="regionSummaryCount"></span>
+        </div>
+        <div class="chip-row" id="regionTabs"></div>
+      </div>
+
+      <!-- 熱門城市快捷鈕 -->
+      <div class="region-bar">
+        <div class="bar-label">
+          <span>常看目的地 &amp; 排行榜</span>
+        </div>
+        <div class="chip-row" id="quickCityRow">
+          <button type="button" class="chip rank-chip" id="btnOpenRank">🏆 本月最便宜排行</button>
+        </div>
+      </div>
+
+      <!-- 搜尋操作列（設完所有條件後順手按下搜尋） -->
+      <div class="search-footer-bar">
+        <div class="search-actions">
+          <button type="button" class="btn btn-accent" id="btnSearch">🔍 搜尋機票</button>
+          <button type="button" class="btn btn-outline" id="btnRandomTrip">🎲 隨機抽目的地</button>
+        </div>
+        <div id="pendingHint" class="pending-hint" hidden>
+          ✨ 已修改查詢條件，請點擊「<strong>🔍 搜尋機票</strong>」更新結果。
+        </div>
+      </div>
+    </section>
+
+    <div class="demo-note" id="dataSourceNote">
+      <span>⚡</span>
+      <span>
+        已連線 <strong>Travelpayouts / Aviasales 即時機票資料 API</strong>（Cloudflare Edge 30 分鐘快取），
+        並同步整合 Open Exchange Rates <strong>即時匯率</strong> 與 Open-Meteo <strong>即時天氣</strong>。
+      </span>
+    </div>
+
+    <!-- 查詢結果區 -->
+    <section id="deals" aria-live="polite">
+      <div class="status-bar">
+        <h2 class="status-title" id="resultsTitle">載入中...</h2>
+        <div class="status-meta">
+          <span id="loadingIndicator" class="loading-inline" hidden>
+            <span class="spinner" aria-hidden="true"></span>更新中…
+          </span>
+          <span id="resultsCount"></span>
+        </div>
+      </div>
+
+      <div id="bugFareBanner" class="bug-fare-banner" hidden></div>
+
+      <div id="heroDealContainer"></div>
+
+      <div id="featuredSection" hidden>
+        <div class="section-header">
+          <h2>✨ 精選推薦</h2>
+          <p>依最低價與低於均價幅度自動挑選</p>
+        </div>
+        <div class="featured-grid" id="featuredGrid"></div>
+      </div>
+
+      <div id="allDealsSection" hidden>
+        <div class="section-header">
+          <h2>📋 全部符合條件的組合</h2>
+          <p id="allDealsSubtitle"></p>
+        </div>
+        <div class="deal-card-list" id="allDealsList"></div>
+      </div>
+
+      <div id="emptyStateContainer" hidden></div>
+    </section>
+
+    <!-- 當地即時天氣 & 匯率換算 -->
+    <section class="section panel-grid-2" id="fx">
+      <div class="card">
+        <h3 id="weatherTitle">當地即時天氣</h3>
+        <div class="weather-main">
+          <div class="weather-emoji" id="weatherEmoji">🌤️</div>
+          <div>
+            <div class="weather-temp" id="weatherTemp">--°C</div>
+            <div id="weatherDesc" style="color: var(--text-muted); font-size: 0.9rem;">讀取中…</div>
+          </div>
+        </div>
+        <div id="weatherMeta" style="font-size: 0.84rem; color: var(--text-soft);"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="fxTitle">💱 匯率換算</h3>
+        <div class="fx-row">
+          <div class="field">
+            <label for="fxTwd">新台幣（TWD）</label>
+            <input type="number" id="fxTwd" value="10000" min="0" step="100" />
+          </div>
+          <div style="text-align:center; padding-bottom:10px; font-weight:800; color:var(--text-soft);">⇄</div>
+          <div class="field">
+            <label for="fxLocal" id="fxLocalLabel">當地貨幣</label>
+            <input type="number" id="fxLocal" value="0" min="0" step="1" />
+          </div>
+        </div>
+        <p id="fxRateNote" style="margin: 12px 0 0; font-size: 0.84rem; color: var(--text-soft);"></p>
+      </div>
+    </section>
+
+    <!-- 旅遊預算試算 & 30 秒找飯店 -->
+    <section class="section panel-grid-2" id="hotels">
+      <div class="card">
+        <h3 id="budgetTitle">🧮 旅遊預算試算</h3>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="field">
+            <label for="budgetDays">旅遊天數（天）</label>
+            <input type="number" id="budgetDays" value="5" min="2" max="30" />
+          </div>
+          <div class="field">
+            <label for="budgetStyle">旅遊風格</label>
+            <select id="budgetStyle">
+              <option value="0.8">省錢小資</option>
+              <option value="1" selected>標準舒適</option>
+              <option value="1.5">質感升級</option>
+            </select>
+          </div>
+        </div>
+        <div class="budget-total">
+          <div>
+            <div style="font-size:0.82rem; color:var(--text-soft); font-weight:700;">預估單人總花費（含參考機票）</div>
+            <div class="budget-amount" id="budgetTotal">NT$0</div>
+          </div>
+          <span class="pill pill-blue" id="budgetCityPill"></span>
+        </div>
+        <div class="budget-breakdown" id="budgetBreakdown"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="hotelTitle">🏨 30 秒找飯店推薦區域</h3>
+        <p style="margin:0 0 10px; font-size:0.88rem; color:var(--text-muted);" id="hotelSubtitle"></p>
+        <ul id="hotelList" style="margin:0; padding-left:18px; display:grid; gap:8px; font-size:0.93rem;"></ul>
+        <div style="margin-top:14px;">
+          <a class="btn btn-outline btn-sm" id="hotelSearchLink" href="#" target="_blank" rel="noopener noreferrer">前往查看該城市飯店價格 →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 實用工具 -->
+    <section class="section" id="tools">
+      <div class="section-header">
+        <h2 id="toolsTitle">🧰 實用工具與入境速查</h2>
+        <p>已自動同步目前所選目的地資訊</p>
+      </div>
+      <div class="panel-grid-3" id="toolsGrid"></div>
+    </section>
+
+    <!-- 在地熱門必買（Threads ＆ 旅人激推） -->
+    <section class="section" id="trending">
+      <div class="section-header">
+        <div>
+          <h2 id="trendingTitle">🔥 在地熱門必買</h2>
+          <p id="trendingSubtitle">隨所選城市自動切換推薦清單。</p>
+        </div>
+      </div>
+      <div class="panel-grid-3" id="trendingGrid"></div>
+    </section>
+
+    <!-- 叫車估價對照（Grab / Bolt / inDrive） -->
+    <section class="section" id="ride">
+      <div class="card">
+        <div class="section-header" style="margin-bottom:10px;">
+          <h2 id="rideTitle" style="font-size:1.18rem;">🚕 叫車估價對照</h2>
+          <button type="button" class="btn btn-outline btn-sm" id="btnOpenTransFromSection">🗣️ 開啟翻譯小幫手</button>
+        </div>
+        <div id="rideBody"></div>
+      </div>
+    </section>
+
+    <!-- 行前準備清單 -->
+    <section class="section" id="checklist">
+      <div class="card">
+        <div class="section-header" style="margin-bottom:4px;">
+          <h2 id="checklistTitle">🧭 我的旅行準備進度 0%</h2>
+          <button type="button" class="btn btn-outline btn-sm" id="btnResetChecklist">重設此城市清單</button>
+        </div>
+        <p style="margin:0; font-size:0.85rem; color:var(--text-soft);">勾選紀錄會自動儲存在瀏覽器中，不同目的地各自獨立保存。</p>
+        <div class="progress-track">
+          <div class="progress-fill" id="checklistProgress" style="width:0%;"></div>
+        </div>
+        <ul class="checklist" id="checklistItems"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- 本月最便宜排行榜 Modal -->
+  <div class="modal-backdrop" id="rankModal" hidden role="dialog" aria-modal="true" aria-labelledby="rankModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="rankModalTitle">🏆 本月最便宜排行 Top 10</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseRank">關閉</button>
+      </div>
+      <p id="rankModalSubtitle" style="margin:0 0 12px; font-size:0.88rem; color:var(--text-soft);"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>航線</th>
+              <th>航空 / 類型</th>
+              <th>去回日期</th>
+              <th>來回含稅參考價</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="rankTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div><strong>Jim's fare trip</strong> — 獨立設計的低價機票雷達與出國規劃工具箱。</div>
+      <div style="margin-top:4px;">免責聲明：頁面內機票價格與匯率皆為示範／參考數據，實際價格與簽證規定請以航空公司、訂票平台及官方公告為準。</div>
+      <div class="footer-links">
+        <a href="./">回到首頁雷達</a>
+        <a href="./flights/">熱門航線總覽（含區域篩選）</a>
+        <a href="./?origin=TPE&amp;region=sea">東南亞＆港澳航線</a>
+        <a href="./?origin=TPE&amp;region=china">中國大陸航線</a>
+        <a href="./?origin=TPE&amp;region=japan">日本航線</a>
+        <a href="./?origin=TPE&amp;region=thailand">泰國航線</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 懸浮翻譯小幫手按鈕 -->
+  <button type="button" class="trans-fab" id="transFab" aria-label="開啟翻譯小幫手">🇹🇭 翻譯小幫手</button>
+
+  <!-- 多國翻譯小幫手 Modal -->
+  <div class="modal-backdrop" id="transModal" hidden role="dialog" aria-modal="true" aria-labelledby="transModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="transModalTitle">🗣️ 多國即時翻譯 &amp; 常用旅遊句子</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseTrans">關閉</button>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:10px;">
+        <div class="field">
+          <label for="transLangSelect">當地語言（隨城市自動切換）</label>
+          <select id="transLangSelect"></select>
+        </div>
+        <div class="field">
+          <label for="transDirection">翻譯方向</label>
+          <select id="transDirection">
+            <option value="toLocal">中文 → 當地語言</option>
+            <option value="toZh">當地語言 → 中文</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="transInput">自由輸入想翻譯的句子</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="transInput" placeholder="例如：請幫我少冰半糖、附近有地鐵站嗎？" />
+          <button type="button" class="btn btn-primary" id="btnDoTranslate">翻譯</button>
+        </div>
+      </div>
+      <div class="trans-output-box" id="transOutput">翻譯結果會顯示在這裡</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; align-items:center;">
+        <button type="button" class="btn btn-accent btn-sm" id="transShowBig" hidden>🔍 放大給對方看</button>
+        <a class="btn btn-outline btn-sm" id="transGoogleLink" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">用 Google 翻譯開啟 →</a>
+      </div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin:16px 0;" />
+      <div style="font-weight:800; font-size:0.95rem;">常用旅遊句子（點一下直接全螢幕放大給對方看）</div>
+      <div class="phrase-grid" id="transPhrasesList"></div>
+    </div>
+  </div>
+
+  <!-- 全螢幕大字卡 -->
+  <div class="big-card-overlay" id="bigCardOverlay" hidden role="dialog" aria-modal="true">
+    <div class="big-card">
+      <div class="big-card-zh" id="bigCardZh"></div>
+      <div class="big-card-local" id="bigCardLocal"></div>
+      <div class="big-card-pron" id="bigCardPron"></div>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" id="bigCardSpeak">🔊 念出來</button>
+        <button type="button" class="btn btn-outline" id="bigCardClose">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./assets/data.js"></script>
+  <script src="./assets/extras.js"></script>
+  <script src="./assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jims-fare-trip",
+  "compatibility_date": "2026-12-30",
+  "assets": {
+    "directory": "./dist-public"
+  },
+  "routes": [
+    {
+      "pattern": "supreme0155.cc.cd",
+      "custom_domain": true
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>熱門航線總覽｜Jim's fare trip｜台北、高雄、台中、香港出發</title>
+  <meta name="description" content="Jim's fare trip 熱門航線總覽：支援依出發地、區域（含東南亞＆港澳、中國大陸）、關鍵字搜尋與價格排序，一鍵查看全部日期與城市資訊。" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../">
+        <span class="brand-icon" aria-hidden="true">✈</span>
+        <span>
+          Jim's fare trip
+          <span class="brand-sub">低價機票雷達 &amp; 出國工具箱</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="主導覽">
+        <a href="../">最低價機票</a>
+        <a href="./" class="active">熱門航線總覽</a>
+        <a href="../?origin=TPE&amp;region=sea">東南亞＆港澳</a>
+        <a href="../?origin=TPE&amp;region=china">中國大陸</a>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="切換深淺色主題">🌙 深色</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="breadcrumb">
+      <a href="../">首頁</a> › <span>熱門航線總覽</span>
+    </div>
+
+    <div class="section-header" style="margin-top:8px;">
+      <div>
+        <h1 style="margin:0 0 4px; font-size:1.75rem; font-weight:900;">熱門航線便宜機票一覽</h1>
+        <p>已升級加入<strong>區域篩選、關鍵字搜尋與排序</strong>，涵蓋泰國、日本、韓國、東南亞＆港澳、中國大陸、台灣及歐美紐澳。</p>
+      </div>
+      <a class="btn btn-primary btn-sm" href="../">← 回首頁互動雷達</a>
+    </div>
+
+    <section class="card" style="margin-top:16px;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px; align-items:end;">
+        <div class="field">
+          <label for="originFilter">出發地</label>
+          <select id="originFilter"></select>
+        </div>
+        <div class="field">
+          <label for="searchInput">搜尋城市／國家／機場代碼</label>
+          <input type="search" id="searchInput" placeholder="例如：胡志明市、上海、SGN、PVG" />
+        </div>
+        <div class="field">
+          <label for="sortSelect">排序方式</label>
+          <select id="sortSelect">
+            <option value="lccAsc">廉航最低價（低 → 高）</option>
+            <option value="fscAsc">傳統最低價（低 → 高）</option>
+            <option value="nameAsc">目的地名稱（A → Z）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="region-bar">
+        <div class="bar-label">
+          <span>區域篩選</span>
+          <span id="flightsCount"></span>
+        </div>
+        <div class="chip-row" id="flightsRegionTabs"></div>
+      </div>
+    </section>
+
+    <div class="demo-note" id="flightsSourceNote">
+      <span>⚡</span>
+      <span>正在同步 <strong>Travelpayouts / Aviasales 真實機票價格</strong>…點擊任一航線「查看全部日期 →」可帶參數跳回首頁查詢該城市的天氣、匯率、預算與完整日期組合。</span>
+    </div>
+
+    <div class="table-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>出發地</th>
+            <th>區域</th>
+            <th>目的地</th>
+            <th>廉航最低參考價</th>
+            <th>傳統最低參考價</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="flightsTableBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div><strong>Jim's fare trip</strong> — 熱門航線目錄頁（支援區域篩選與深連結）。</div>
+      <div class="footer-links">
+        <a href="../">首頁雷達</a>
+        <a href="../?origin=TPE&amp;region=sea">東南亞＆港澳</a>
+        <a href="../?origin=TPE&amp;region=china">中國大陸</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../assets/data.js"></script>
+  <script src="../assets/flights.js"></script>
+</body>
+</html>
