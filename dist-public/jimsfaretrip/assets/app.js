@@ -399,7 +399,11 @@
         if (noteEl && state.lastApiUpdated) {
           const t = new Date(state.lastApiUpdated);
           const timeStr = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-          noteEl.innerHTML = `<span>⚡</span><span><strong>真實機票資料（Travelpayouts / Aviasales Data API）</strong>｜快取狀態：${escapeHtml(json.cache || "OK")}｜更新：${timeStr}｜點擊「查即時票價」可直接確認最新可訂位價格。</span>`;
+          if (state.lastApiSource === "serpapi-google-flights") {
+            noteEl.innerHTML = `<span>🟢</span><span><strong>真實即時機票資料（Google Flights via SerpApi）</strong>｜24 小時快取狀態：${escapeHtml(json.cache || "OK")}｜更新：${timeStr}｜點擊「查即時票價」可直接開啟 Google Flights 訂位畫面。</span>`;
+          } else {
+            noteEl.innerHTML = `<span>⚡</span><span><strong>真實機票資料（Travelpayouts / Aviasales Data API）</strong>｜快取狀態：${escapeHtml(json.cache || "OK")}｜更新：${timeStr}｜點擊「查即時票價」可直接確認最新可訂位價格。</span>`;
+          }
         }
 
         const rawDeals = Array.isArray(json.deals) ? json.deals : [];

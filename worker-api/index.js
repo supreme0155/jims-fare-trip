@@ -113,6 +113,148 @@ function mapItem(item, idx, avgByDest) {
   };
 }
 
+function fmtIsoUTC(date) {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function pickSampleDatesForMonth(departureAt) {
+  const now = new Date();
+  const minStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 7));
+  let start = null;
+
+  if (/^\d{4}-\d{2}$/.test(departureAt)) {
+    const [yStr, mStr] = departureAt.split("-");
+    const year = Number(yStr);
+    const monthIdx = Number(mStr) - 1;
+    const lastDay = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
+    // 優先選該月中後段的週五（17~25 號），週末出國最實用
+    for (let day = 17; day <= Math.min(lastDay - 4, 25); day++) {
+      const cand = new Date(Date.UTC(year, monthIdx, day));
+      if (cand.getUTCDay() === 5 && cand >= minStart) {
+        start = cand;
+        break;
+      }
+    }
+    if (!start) {
+      const fallback = new Date(Date.UTC(year, monthIdx, Math.min(15, Math.max(1, lastDay - 4))));
+      start = fallback >= minStart ? fallback : minStart;
+    }
+  } else {
+    start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 21));
+    // 調整到最近的週五
+    const diffToFri = (5 - start.getUTCDay() + 7) % 7;
+    start = new Date(start.getTime() + diffToFri * 86400000);
+  }
+
+  const end = new Date(start.getTime() + 4 * 86400000); // 5 天 4 夜
+  return { outboundDate: fmtIsoUTC(start), returnDate: fmtIsoUTC(end) };
+}
+
+function mapSerpApiDeals(serpJson, origin, destination, outboundDate, returnDate) {
+  const best = Array.isArray(serpJson?.best_flights) ? serpJson.best_flights : [];
+  const other = Array.isArray(serpJson?.other_flights) ? serpJson.other_flights : [];
+  const combined = [...best, ...other];
+  const gfUrl = serpJson?.search_metadata?.google_flights_url ||
+    `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${origin} to ${destination} on ${outboundDate} through ${returnDate}`)}&curr=TWD&hl=zh-TW`;
+
+  const prices = combined.map((f) => Number(f?.price) || 0).filter((p) => p > 0);
+  const avgPrice = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
+  const { tripDays, leaveDays, weekend } = calcTripAndLeave(outboundDate, returnDate);
+  const month = Number(outboundDate.slice(5, 7));
+
+  const out = [];
+  combined.forEach((f, idx) => {
+    const price = Math.round(Number(f?.price) || 0);
+    if (!price) return;
+    const legs = Array.isArray(f?.flights) ? f.flights : [];
+    const firstLeg = legs[0] || {};
+    const flightNo = String(firstLeg.flight_number || "").trim();
+    const code = flightNo.split(/\s+/)[0]?.toUpperCase() || "";
+    const rawAirline = String(firstLeg.airline || "").trim();
+    const airline = AIRLINE_NAMES[code] || rawAirline || code || "綜合航空";
+    const isLccByName = /越捷|虎航|亞航|亞洲航空|泰獅|快運|樂桃|捷星|酷航|濟州|德威|真航空|釜山航空|易斯達|宿霧|春秋|大灣區|vietjet|airasia|tigerair|scoot|peach|jetstar|hk express|lion air|zipair/i.test(rawAirline);
+    const carrierType = (LCC_CODES.has(code) || isLccByName) ? "lcc" : "fsc";
+    const refAvg = Math.max(price, avgPrice || Math.round(price * 1.15));
+    const discountPct = refAvg > price ? Math.round(((refAvg - price) / refAvg) * 100) : 0;
+    const stops = Math.max(0, legs.length - 1);
+
+    out.push({
+      id: `serp-${origin}-${destination}-${outboundDate}-${code || idx}-${idx}`,
+      origin,
+      destination,
+      airlineCode: code,
+      airline: flightNo ? `${airline} (${flightNo})` : airline,
+      carrierType,
+      price,
+      avgPrice: refAvg,
+      discountPct,
+      departISO: outboundDate,
+      returnISO: returnDate,
+      departLabel: fmtDateLabel(outboundDate),
+      returnLabel: fmtDateLabel(returnDate),
+      month,
+      tripDays,
+      leaveDays,
+      weekend,
+      stops,
+      stopLabel: stops === 0 ? "直飛" : `轉機 ${stops} 次`,
+      link: gfUrl
+    });
+  });
+
+  return out;
+}
+
+async function fetchSerpApiFallback(origin, destination, departureAt, currency, env, ctx) {
+  if (!env.SERPAPI_KEY || !destination) return null;
+  const { outboundDate, returnDate } = pickSampleDatesForMonth(departureAt);
+  const curUpper = (currency || "TWD").toUpperCase();
+
+  const cache = caches.default;
+  // 快取鍵不包含 carrier，切換廉航／傳航 0 額度消耗，並快取 24 小時省額度
+  const cacheKey = new Request(
+    `https://cache.jims-fare-trip.internal/serpapi-gf-v1?origin=${origin}&dest=${destination}&out=${outboundDate}&ret=${returnDate}&cur=${curUpper}`,
+    { method: "GET" }
+  );
+
+  let serpJson = null;
+  let cacheStatus = "MISS";
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    serpJson = await cached.json();
+    cacheStatus = "HIT";
+  } else {
+    const serpUrl = new URL("https://serpapi.com/search.json");
+    serpUrl.searchParams.set("engine", "google_flights");
+    serpUrl.searchParams.set("departure_id", origin);
+    serpUrl.searchParams.set("arrival_id", destination);
+    serpUrl.searchParams.set("outbound_date", outboundDate);
+    serpUrl.searchParams.set("return_date", returnDate);
+    serpUrl.searchParams.set("currency", curUpper);
+    serpUrl.searchParams.set("hl", "zh-tw");
+    serpUrl.searchParams.set("gl", "tw");
+    serpUrl.searchParams.set("type", "1");
+    serpUrl.searchParams.set("api_key", env.SERPAPI_KEY);
+
+    const res = await fetch(serpUrl.toString());
+    if (!res.ok) return null;
+    serpJson = await res.json();
+    if (serpJson?.error) return null;
+
+    const cacheResp = new Response(JSON.stringify(serpJson), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" }
+    });
+    ctx.waitUntil(cache.put(cacheKey, cacheResp));
+  }
+
+  const deals = mapSerpApiDeals(serpJson, origin, destination, outboundDate, returnDate);
+  return { deals, cacheStatus, outboundDate, returnDate };
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
@@ -200,15 +342,25 @@ export default {
     }
 
     let deals = raw.map((item, idx) => mapItem(item, idx, avgByDest));
+    let source = "travelpayouts";
+
+    // 若單一城市查詢在 Travelpayouts 無結果，自動啟用 SerpApi Google Flights（24 小時快取省額度）
+    if (destination && deals.length === 0 && env.SERPAPI_KEY) {
+      const serp = await fetchSerpApiFallback(origin, destination, departureAt, currency, env, ctx);
+      if (serp && serp.deals.length > 0) {
+        deals = serp.deals;
+        source = "serpapi-google-flights";
+        cacheStatus = serp.cacheStatus;
+      }
+    }
+
     if (carrierFilter === "lcc" || carrierFilter === "fsc") {
-      const strict = deals.filter((d) => d.carrierType === carrierFilter);
-      // 若該航點在 Travelpayouts 回傳中確實有區分出該類型就使用；若沒有則保留 empty 讓前端提供切換按鈕
-      deals = strict;
+      deals = deals.filter((d) => d.carrierType === carrierFilter);
     }
 
     return new Response(
       JSON.stringify({
-        source: "travelpayouts",
+        source,
         cache: cacheStatus,
         updated: new Date().toISOString(),
         origin,
