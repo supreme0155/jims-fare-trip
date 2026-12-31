@@ -41,6 +41,14 @@ const LCC_CODES = new Set([
   "VJ", "9G", "AK", "D7", "TR", "Z2", "5J", "QZ", "9C", "AQ", "JQ"
 ]);
 
+// 方案 2 熱門航線白名單（以高雄出發、日韓優先為主；冷門航線不消耗 SerpApi 額度，由前端直接引導至 Google Flights）
+const SERPAPI_HOT_ORIGINS = new Set(["KHH", "TPE"]);
+const SERPAPI_HOT_DESTS = new Set([
+  "NRT", "HND", "KIX", "OKA", "FUK", "CTS",  // 日本優先
+  "ICN", "GMP", "PUS", "CJU",                // 韓國優先
+  "BKK", "CNX", "HAN", "SGN", "DAD", "HKG"   // 熱門東南亞＆香港
+]);
+
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
   const allow = ALLOWED_ORIGINS.has(origin) ? origin : "https://supreme0155.cc.cd";
@@ -343,9 +351,12 @@ export default {
 
     let deals = raw.map((item, idx) => mapItem(item, idx, avgByDest));
     let source = "travelpayouts";
+    const isHotRoute = SERPAPI_HOT_ORIGINS.has(origin) && SERPAPI_HOT_DESTS.has(destination);
+    let nicheRoute = Boolean(destination && !isHotRoute);
 
-    // 若單一城市查詢在 Travelpayouts 無結果，自動啟用 SerpApi Google Flights（24 小時快取省額度）
-    if (destination && deals.length === 0 && env.SERPAPI_KEY) {
+    // 僅針對「熱門航線白名單（高雄／台北 → 日韓泰越港）」在 Travelpayouts 無結果時啟用 SerpApi（24 小時快取）
+    // 冷門航線不消耗免費額度，由前端直接引導使用者前往 Google Flights 查詢真實票價
+    if (destination && deals.length === 0 && isHotRoute && env.SERPAPI_KEY) {
       const serp = await fetchSerpApiFallback(origin, destination, departureAt, currency, env, ctx);
       if (serp && serp.deals.length > 0) {
         deals = serp.deals;
@@ -362,6 +373,7 @@ export default {
       JSON.stringify({
         source,
         cache: cacheStatus,
+        nicheRoute,
         updated: new Date().toISOString(),
         origin,
         destination: destination || null,

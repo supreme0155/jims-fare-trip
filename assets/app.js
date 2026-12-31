@@ -8,10 +8,10 @@
   "use strict";
 
   const state = {
-    origin: "TPE",
-    region: "sea",         // all | thailand | japan | korea | sea | china | taiwan | longhaul
+    origin: "KHH",
+    region: "japan",       // all | thailand | japan | korea | sea | china | taiwan | longhaul
     mode: "region",        // "region"（瀏覽整區）或 "city"（瀏覽單一城市）
-    destination: "SGN",    // 當前用於城市工具區的城市
+    destination: "NRT",    // 當前用於城市工具區的城市
     carrier: "lcc",        // lcc | fsc
     leave: "all",          // all | 0 | 1 | 2 | weekend
     month: "all",          // all | 1..12
@@ -26,6 +26,7 @@
     lastDeals: [],
     lastApiSource: "",
     lastApiUpdated: "",
+    lastIsNicheRoute: false,
     gfLoaded: false,
     gfDeals: [],
     gfUpdated: "",
@@ -132,10 +133,10 @@
       const firstInRegion = window.DESTINATIONS.find((d) => d.code !== state.origin && (region === "all" || d.region === region));
       if (firstInRegion) state.destination = firstInRegion.code;
     } else {
-      // 預設進入「全部區域」並預選曼谷／胡志明市供工具區參考
-      state.region = "all";
+      // 預設進入「高雄出發・日本優先」
+      state.region = "japan";
       state.mode = "region";
-      state.destination = "BKK";
+      state.destination = "NRT";
     }
   }
 
@@ -187,7 +188,14 @@
     const existing = Array.from(els.quickCityRow.querySelectorAll(".city-chip"));
     existing.forEach((n) => n.remove());
 
-    const popular = window.DESTINATIONS.filter((d) => d.popular && d.code !== state.origin);
+    const priorityOrder = ["NRT", "KIX", "OKA", "FUK", "ICN", "PUS", "BKK", "CNX", "HAN", "SGN", "DAD", "HKG"];
+    const popular = window.DESTINATIONS
+      .filter((d) => d.popular && d.code !== state.origin)
+      .sort((a, b) => {
+        const ia = priorityOrder.indexOf(a.code);
+        const ib = priorityOrder.indexOf(b.code);
+        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      });
     for (const d of popular) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -395,6 +403,7 @@
 
         state.lastApiSource = json.source || "travelpayouts";
         state.lastApiUpdated = json.updated || "";
+        state.lastIsNicheRoute = Boolean(json.nicheRoute);
         const noteEl = document.getElementById("dataSourceNote");
         if (noteEl && state.lastApiUpdated) {
           const t = new Date(state.lastApiUpdated);
@@ -494,9 +503,11 @@
       const routeLabel = state.mode === "city"
         ? `${window.getOrigin(state.origin).city} → ${window.getDestination(state.destination).name}`
         : `${window.getOrigin(state.origin).city}出發`;
-      const reasonText = state.month !== "all"
-        ? `目前的免費掃描庫與 Travelpayouts 快取中尚未收錄「${routeLabel}・${monthLabel}」符合條件的來回票價。這不代表沒有航班（冷門航線或特定月份常見此情況），建議直接點擊下方按鈕前往 Google Flights 查詢即時真實票價。`
-        : `「${routeLabel}」在目前的免費掃描庫與 Travelpayouts 快取中尚無符合條件的來回票價。建議直接前往 Google Flights 查詢真實航班與最新票價，或切換條件試試看。`;
+      const reasonText = state.lastIsNicheRoute
+        ? `「${routeLabel}」屬於冷門／非定期掃描航線，為提供最準確的班表與價格，建議直接前往 Google Flights 查詢即時真實票價。`
+        : (state.month !== "all"
+          ? `目前的掃描庫與快取中尚未收錄「${routeLabel}・${monthLabel}」符合條件的來回票價。這不代表沒有航班，建議直接點擊下方按鈕前往 Google Flights 查詢即時真實票價。`
+          : `「${routeLabel}」目前尚無符合條件的來回票價。建議直接前往 Google Flights 查詢真實航班與最新票價，或切換條件試試看。`);
       els.emptyStateContainer.innerHTML = `
         <div class="empty-state">
           <h3>目前沒有快取到符合條件的組合</h3>
