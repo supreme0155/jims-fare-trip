@@ -176,12 +176,77 @@ def sample_dates_for_month(year: int, month: int, today: dt.date) -> list[tuple[
 
 import inspect
 import traceback
+from itertools import chain
+
+try:
+    from fast_flights.fetcher import fetch_flights_html as _fetch_flights_html
+except Exception:
+    _fetch_flights_html = None
+
+try:
+    from selectolax.lexbor import LexborHTMLParser as _HTMLParser
+except Exception:
+    _HTMLParser = None
+
+
+def _tolerant_parse_ds1(html: str, debug: bool = False) -> list[dict]:
+    """容錯解析 Google Flights <script class='ds:1'> JSON，避開 fast-flights 3.1.0 payload[7] 越界 Bug"""
+    if not html or _HTMLParser is None:
+        return []
+    parser = _HTMLParser(html)
+    script = parser.css_first(r"script.ds\:1")
+    if script is None:
+        if debug:
+            print(f"  [debug] no script.ds:1 found (html len={len(html)})")
+        return []
+    js = script.text() or ""
+    if "data:" not in js:
+        return []
+    data = js.split("data:", 1)[1].rsplit(",", 1)[0]
+    if data.endswith("errorHasStatus: true"):
+        return []
+    payload = json.loads(data)
+    if not isinstance(payload, list) or len(payload) < 3:
+        if debug:
+            print(f"  [debug] unexpected payload len={len(payload) if isinstance(payload, list) else type(payload)}")
+        return []
+
+    groups = []
+    for section in payload[2:4]:
+        if isinstance(section, list) and len(section) > 0 and isinstance(section[0], list):
+            groups.append(section[0])
+
+    rows: list[dict] = []
+    for k in chain.from_iterable(groups):
+        try:
+            flight = k[0]
+            fare = k[1][0] if (len(k) > 1 and isinstance(k[1], list) and len(k[1]) > 0) else []
+            price = fare[1] if (isinstance(fare, list) and len(fare) > 1) else None
+            price_int = parse_price(price)
+            if price_int <= 0:
+                continue
+            airlines = flight[1] if (isinstance(flight, list) and len(flight) > 1) else []
+            segs = flight[2] if (isinstance(flight, list) and len(flight) > 2 and isinstance(flight[2], list)) else []
+            stops = max(0, len(segs) - 1)
+            rows.append({
+                "price": price_int,
+                "airlines": airlines,
+                "stops": stops,
+            })
+        except Exception:
+            continue
+
+    if debug and not rows:
+        print(f"  [debug] payload len={len(payload)}, sections={len(groups)}, rows=0")
+    return rows
+
 
 def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date, debug: bool = False) -> list[dict]:
     leg_out = _FlightLeg(date=dep.isoformat(), from_airport=origin, to_airport=dest)
     leg_ret = _FlightLeg(date=ret.isoformat(), from_airport=dest, to_airport=origin)
     pax = Passengers(adults=1, children=0, infants_in_seat=0, infants_on_lap=0)
 
+    raw_rows: list[dict] = []
     if _API_MODE == "v2":
         q = _create_query(
             flights=[leg_out, leg_ret],
@@ -190,11 +255,17 @@ def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date, debug: 
             passengers=pax,
             currency="TWD",
         )
-        sig = inspect.signature(get_flights)
-        kwargs = {}
-        if "data_source" in sig.parameters:
-            kwargs["data_source"] = "js"
-        res = get_flights(q, **kwargs)
+        if _fetch_flights_html is not None:
+            html = _fetch_flights_html(q)
+            raw_rows = _tolerant_parse_ds1(html, debug=debug)
+        else:
+            res = get_flights(q)
+            for item in (list(res) if res is not None else []):
+                raw_rows.append({
+                    "price": parse_price(getattr(item, "price", 0)),
+                    "airlines": getattr(item, "airlines", None) or getattr(item, "name", ""),
+                    "stops": getattr(item, "stops", 0),
+                })
     else:
         f = _create_query(
             flight_data=[leg_out, leg_ret],
@@ -204,24 +275,22 @@ def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date, debug: 
             currency="TWD",
         )
         res = get_flights(f)
+        for item in (list(res) if res is not None else []):
+            raw_rows.append({
+                "price": parse_price(getattr(item, "price", 0)),
+                "airlines": getattr(item, "airlines", None) or getattr(item, "name", ""),
+                "stops": getattr(item, "stops", 0),
+            })
 
-    if debug:
-        print(f"  [debug] sig={inspect.signature(get_flights)} | type(res)={type(res)} | attrs={[a for a in dir(res) if not a.startswith('_')][:15]}")
-    if res is None:
-        flights = []
-    elif hasattr(res, "flights") and isinstance(res.flights, list):
-        flights = res.flights
-    else:
-        flights = list(res)
     parsed: list[dict] = []
     seen_carrier_types: set[str] = set()
 
-    for item in flights[:12]:
-        price = parse_price(getattr(item, "price", 0))
+    for item in raw_rows[:12]:
+        price = parse_price(item.get("price", 0))
         if price <= 0:
             continue
 
-        airlines_attr = getattr(item, "airlines", None) or getattr(item, "name", "")
+        airlines_attr = item.get("airlines", "")
         if isinstance(airlines_attr, list):
             raw_airline = str(airlines_attr[0]) if airlines_attr else ""
         else:
@@ -235,7 +304,7 @@ def fetch_route_date(origin: str, dest: str, dep: dt.date, ret: dt.date, debug: 
             continue
         seen_carrier_types.add(carrier_type)
 
-        stops_val = getattr(item, "stops", 0)
+        stops_val = item.get("stops", 0)
         try:
             stops = int(stops_val) if str(stops_val).isdigit() else (0 if "nonstop" in str(stops_val).lower() else 1)
         except Exception:
